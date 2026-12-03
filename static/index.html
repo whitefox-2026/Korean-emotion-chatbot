@@ -1,0 +1,220 @@
+
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="KLUE-BERT 기반 한국어 감정 분석 챗봇">
+  <title>Emotion AI | 감정 분석 챗봇</title>
+  <style>
+    :root {
+      --bg:#f4f6fb; --panel:#fff; --ink:#20263a; --muted:#778099;
+      --primary:#6478e8; --primary-soft:#edf0ff; --line:#e8eaf2;
+      --bot:#f1f3f8; --shadow:0 18px 55px rgba(35,45,85,.09);
+    }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; min-height:100vh; background:linear-gradient(135deg,#f4f6ff,#f8f9fc);
+      color:var(--ink); font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;
+      display:flex; justify-content:center; padding:28px 14px;
+    }
+    .app { width:min(900px,100%); display:flex; flex-direction:column; min-height:calc(100vh - 56px); }
+    header { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .logo { width:44px;height:44px;border-radius:15px;background:var(--primary);color:white;display:grid;place-items:center;font-size:22px; }
+    h1 { font-size:18px;margin:0;letter-spacing:-.4px; }
+    .sub { color:var(--muted);font-size:12px;margin-top:3px; }
+    .status { font-size:12px;color:#21865c;background:#e7f7ef;padding:7px 11px;border-radius:30px; }
+    .panel { background:var(--panel);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);display:flex;flex-direction:column;flex:1;overflow:hidden;min-height:600px; }
+    .intro { text-align:center;padding:28px 20px 18px;border-bottom:1px solid var(--line); }
+    .intro h2 { margin:0 0 7px;font-size:21px; }
+    .intro p { margin:0;color:var(--muted);font-size:13px; }
+    .chat { padding:22px;display:flex;flex-direction:column;gap:18px;flex:1;overflow-y:auto; }
+    .row { display:flex;gap:10px;align-items:flex-start; }
+    .row.user { justify-content:flex-end; }
+    .avatar { width:32px;height:32px;flex:0 0 32px;border-radius:11px;background:var(--primary-soft);display:grid;place-items:center; }
+    .bubble { max-width:min(76%,620px);padding:13px 15px;border-radius:17px;background:var(--bot);font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere; }
+    .user .bubble { background:var(--primary);color:white;border-bottom-right-radius:5px; }
+    .bot .bubble { border-bottom-left-radius:5px; }
+    .analysis { margin-top:12px;padding-top:12px;border-top:1px solid #dfe3ef; }
+    .tag { display:inline-block;background:#e9edff;color:#4c60cf;padding:5px 10px;border-radius:20px;font-size:12px;font-weight:700;margin:5px 0 8px; }
+    .scoreline { display:flex;justify-content:space-between;font-size:12px;margin:7px 0 4px;color:#535c73; }
+    .track { height:7px;background:#e8eaf2;border-radius:20px;overflow:hidden; }
+    .fill { height:100%;background:var(--primary);border-radius:20px; }
+    .small { font-size:11px;color:var(--muted);margin-top:10px;line-height:1.5; }
+    .composer { border-top:1px solid var(--line);padding:16px;display:flex;gap:10px;background:#fff; }
+    textarea { resize:none;flex:1;min-height:48px;max-height:130px;border:1px solid var(--line);border-radius:15px;padding:13px 14px;font:inherit;font-size:14px;outline:none; }
+    textarea:focus { border-color:var(--primary);box-shadow:0 0 0 3px #6478e81c; }
+    button { border:0;border-radius:14px;padding:0 20px;background:var(--primary);color:white;font-weight:700;cursor:pointer; }
+    button:disabled { opacity:.55;cursor:wait; }
+    .examples { display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 16px; }
+    .example { background:#f4f5fa;border:1px solid var(--line);color:#58617a;border-radius:30px;padding:7px 11px;font-size:12px;cursor:pointer; }
+    .typing { color:var(--muted);font-size:12px;padding:0 22px 12px; }
+    footer { text-align:center;color:var(--muted);font-size:11px;padding:13px 8px; }
+    @media(max-width:600px) { body{padding:12px 8px}.app{min-height:calc(100vh - 24px)}.panel{min-height:650px;border-radius:18px}.chat{padding:15px}.bubble{max-width:88%}.intro h2{font-size:18px}.composer{padding:11px}.composer button{padding:0 14px} }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo">✦</div>
+      <div><h1>Emotion AI</h1><div class="sub">한국어 감정 분석 챗봇</div></div>
+    </div>
+    <div class="status" id="status">서버 확인 중</div>
+  </header>
+
+  <main class="panel">
+    <section class="intro">
+      <h2>오늘 어떤 일이 있었나요?</h2>
+      <p>이야기를 입력하면 AI가 문장의 감정을 분석해요.</p>
+    </section>
+    <section class="chat" id="chat" aria-live="polite">
+      <div class="row bot">
+        <div class="avatar">✦</div>
+        <div class="bubble">안녕하세요! 저는 감정 분석 AI예요.<br>오늘 있었던 일이나 지금 드는 생각을 편하게 이야기해 주세요.</div>
+      </div>
+    </section>
+    <div class="typing" id="typing" hidden>감정을 분석하고 있어요...</div>
+    <div class="examples">
+      <button class="example" type="button">오늘 시험을 잘 봐서 기뻐!</button>
+      <button class="example" type="button">친구와 다퉈서 속상해.</button>
+      <button class="example" type="button">앞으로가 조금 걱정돼.</button>
+    </div>
+    <form class="composer" id="form">
+      <textarea id="message" maxlength="2000" rows="1" placeholder="메시지를 입력하세요..." aria-label="메시지"></textarea>
+      <button id="send" type="submit">보내기</button>
+    </form>
+  </main>
+  <footer>AI의 감정 분석은 추정이며 실제 감정을 확정하거나 진단하지 않아요.</footer>
+</div>
+
+<script>
+const chat = document.getElementById("chat");
+const form = document.getElementById("form");
+const input = document.getElementById("message");
+const send = document.getElementById("send");
+const typing = document.getElementById("typing");
+const statusEl = document.getElementById("status");
+
+function addMessage(role, text, result=null) {
+  const row = document.createElement("div");
+  row.className = "row " + role;
+  if (role === "bot") {
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.textContent = "✦";
+    row.appendChild(avatar);
+  }
+
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  const content = document.createElement("div");
+  content.textContent = text;
+  bubble.appendChild(content);
+
+  if (result) {
+    const analysis = document.createElement("div");
+    analysis.className = "analysis";
+    const title = document.createElement("strong");
+    title.textContent = "감정 분석 결과";
+    analysis.appendChild(title);
+
+    const tag = document.createElement("div");
+    tag.className = "tag";
+    tag.textContent = result.emotion;
+    analysis.appendChild(tag);
+
+    result.top3.forEach(item => {
+      const line = document.createElement("div");
+      line.className = "scoreline";
+      const label = document.createElement("span");
+      label.textContent = item.emotion;
+      const percent = document.createElement("span");
+      percent.textContent = (item.confidence * 100).toFixed(1) + "%";
+      line.append(label, percent);
+      const track = document.createElement("div");
+      track.className = "track";
+      const fill = document.createElement("div");
+      fill.className = "fill";
+      fill.style.width = (item.confidence * 100) + "%";
+      track.appendChild(fill);
+      analysis.append(line, track);
+    });
+
+    const note = document.createElement("div");
+    note.className = "small";
+    note.textContent = result.disclaimer;
+    analysis.appendChild(note);
+    bubble.appendChild(analysis);
+  }
+
+  row.appendChild(bubble);
+  chat.appendChild(row);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function checkHealth() {
+  try {
+    const res = await fetch("/api/health");
+    const data = await res.json();
+    if (data.model_loaded) {
+      statusEl.textContent = "AI 연결됨";
+    } else {
+      statusEl.textContent = "모델 연결 오류";
+      statusEl.style.background = "#fff0e8";
+      statusEl.style.color = "#b45a27";
+    }
+  } catch {
+    statusEl.textContent = "서버 연결 확인 필요";
+  }
+}
+
+async function sendMessage(text) {
+  const value = text.trim();
+  if (!value) return;
+  addMessage("user", value);
+  input.value = "";
+  send.disabled = true;
+  typing.hidden = false;
+
+  try {
+    const response = await fetch("/api/analyze", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({text: value})
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.detail || "요청을 처리하지 못했어요.");
+    }
+    addMessage("bot", data.reply, data);
+  } catch (error) {
+    addMessage("bot", "오류가 발생했어요: " + error.message);
+  } finally {
+    typing.hidden = true;
+    send.disabled = false;
+    input.focus();
+  }
+}
+
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  sendMessage(input.value);
+});
+
+input.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    form.requestSubmit();
+  }
+});
+
+document.querySelectorAll(".example").forEach(button => {
+  button.addEventListener("click", () => sendMessage(button.textContent));
+});
+
+checkHealth();
+</script>
+</body>
+</html>
